@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
@@ -32,7 +33,7 @@ public final class Hooks {
 		OVERRIDES.add(override);
 	}
 
-	private static final Set<GainOverride> FAILED = ConcurrentHashMap.newKeySet();
+	private static final Set<Object> FAILED = ConcurrentHashMap.newKeySet();
 
 	/**
 	 * Result of the chain, 0..1 (NaN counts as 0). A hook may raise a gain of 0, e.g. a speaking tube.
@@ -49,19 +50,72 @@ public final class Hooks {
 		return gain > 0 ? Math.min(gain, 1) : 0;
 	}
 
-	/** Client: true while the local player hears others muffled (low-pass). Set by the game mod. */
+	/** Server: a speaker's frame arrived, before it is relayed. Observe only; each call gets its own copy of the bytes. */
+	@FunctionalInterface
+	public interface FrameListener {
+		void accept(ServerPlayer speaker, byte[] opus);
+	}
+
+	private static final List<FrameListener> FRAME_LISTENERS = new CopyOnWriteArrayList<>();
+
+	public static void onFrame(FrameListener listener) {
+		FRAME_LISTENERS.add(listener);
+	}
+
+	/** Costs one empty-list check when nothing is registered. A listener that throws is skipped for that call. */
+	public static void frame(ServerPlayer speaker, byte[] opus) {
+		if (FRAME_LISTENERS.isEmpty()) return;
+		for (FrameListener listener : FRAME_LISTENERS) {
+			try {
+				listener.accept(speaker, opus.clone());
+			} catch (RuntimeException e) {
+				if (FAILED.add(listener)) LOG.warn("A frame hook threw; it is skipped for that frame (logged once per hook)", e);
+			}
+		}
+	}
+
+	/** Client: edits a decoded voice frame (mono, Mix.RATE) in place, before it is panned and played. */
+	@FunctionalInterface
+	public interface PcmProcessor {
+		void process(UUID speaker, short[] pcm, int samples);
+	}
+
+	private static final List<PcmProcessor> PROCESSORS = new CopyOnWriteArrayList<>();
+
+	/** Processors run in registration order. Keep per-speaker state in your own map, keyed by the UUID. */
+	public static void processPcm(PcmProcessor processor) {
+		PROCESSORS.add(processor);
+	}
+
+	public static void pcm(UUID speaker, short[] pcm, int samples) {
+		if (PROCESSORS.isEmpty()) return;
+		for (PcmProcessor processor : PROCESSORS) {
+			try {
+				processor.process(speaker, pcm, samples);
+			} catch (RuntimeException e) {
+				if (FAILED.add(processor)) LOG.warn("A pcm hook threw; it is skipped for that frame (logged once per hook)", e);
+			}
+		}
+	}
+
+	/** @deprecated Use {@link #processPcm}; the muffle filter will leave Proxvoice. Kept so existing mods keep working. */
+	@Deprecated
 	private static volatile BooleanSupplier muffled = () -> false;
-	/** Cutoff of the muffle filter in Hz. */
+	/** @deprecated See {@link #muffledWhen}. */
+	@Deprecated
 	public static volatile float muffleCutoff = 800;
 
 	private static boolean muffleFailed;
 
+	/** @deprecated Use {@link #processPcm}. Client: true while the local player hears others muffled (low-pass). */
+	@Deprecated
 	public static void muffledWhen(BooleanSupplier supplier) {
 		muffled = supplier;
 		muffleFailed = false;
 	}
 
 	/** A supplier that throws counts as "not muffled", so voice keeps playing. */
+	@Deprecated
 	public static boolean isMuffled() {
 		try {
 			return muffled.getAsBoolean();
@@ -72,7 +126,8 @@ public final class Hooks {
 		}
 	}
 
-	/** One-pole low-pass; keep one per speaker, since it remembers the last sample. */
+	/** @deprecated Copy this class into your mod and call it from {@link #processPcm}. One-pole low-pass; keep one per speaker. */
+	@Deprecated
 	public static final class LowPass {
 		private float state;
 
