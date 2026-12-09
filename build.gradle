@@ -43,6 +43,9 @@ tasks.register('selfCheck', JavaExec) {
 	classpath = sourceSets.main.runtimeClasspath
 	mainClass = 'proxvoice.SelfCheck'
 	jvmArgs '-ea'
+	// The game's logger writes logs/latest.log into the working directory; keep it under build/.
+	workingDir = layout.buildDirectory.dir('selfcheck').get().asFile
+	doFirst { workingDir.mkdirs() }
 }
 check.dependsOn selfCheck
 // The two-client check cannot run on CI, but it must at least compile there.
