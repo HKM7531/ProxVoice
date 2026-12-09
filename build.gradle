@@ -75,3 +75,15 @@ loom.runs {
 		runDir 'build/run-guest'
 	}
 }
+
+// `dev.ps1 publishToMavenLocal` installs the remapped jar as io.github.hkm7531:proxvoice:<version>.
+apply plugin: 'maven-publish'
+publishing {
+	publications {
+		mavenJava(MavenPublication) {
+			groupId = 'io.github.hkm7531'
+			artifactId = 'proxvoice'
+			from components.java
+		}
+	}
+}
