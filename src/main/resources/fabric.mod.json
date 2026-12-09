@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "proxvoice",
+	"version": "${version}",
+	"name": "Proximity Voice",
+	"description": "Proximity voice chat over the game connection.",
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["proxvoice.ProxVoice"],
+		"client": ["proxvoice.client.ProxVoiceClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

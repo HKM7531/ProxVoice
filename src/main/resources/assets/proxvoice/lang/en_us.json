@@ -1,0 +1,18 @@
+{
+	"key.category.proxvoice.main": "Voice Chat",
+	"key.proxvoice.settings": "Voice chat settings",
+	"key.proxvoice.mute": "Toggle microphone",
+	"key.proxvoice.deafen": "Toggle headset",
+	"proxvoice.title": "Voice Chat Settings",
+	"proxvoice.mic.on": "Mic: ON",
+	"proxvoice.mic.off": "Mic: OFF",
+	"proxvoice.headset.on": "Headset: ON",
+	"proxvoice.headset.off": "Headset: OFF",
+	"proxvoice.input": "Input device",
+	"proxvoice.output": "Output device",
+	"proxvoice.default": "System default",
+	"proxvoice.gain": "Mic input strength: %s%%",
+	"proxvoice.threshold": "Voice threshold: %s%%",
+	"proxvoice.players": "Player volumes",
+	"proxvoice.players.empty": "No other players online"
+}

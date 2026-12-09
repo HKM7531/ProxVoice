@@ -1,0 +1,18 @@
+{
+	"key.category.proxvoice.main": "보이스 채팅",
+	"key.proxvoice.settings": "보이스 채팅 설정",
+	"key.proxvoice.mute": "마이크 켜기/끄기",
+	"key.proxvoice.deafen": "헤드셋 켜기/끄기",
+	"proxvoice.title": "보이스 채팅 설정",
+	"proxvoice.mic.on": "마이크: 켜짐",
+	"proxvoice.mic.off": "마이크: 꺼짐",
+	"proxvoice.headset.on": "헤드셋: 켜짐",
+	"proxvoice.headset.off": "헤드셋: 꺼짐",
+	"proxvoice.input": "입력 기기",
+	"proxvoice.output": "출력 기기",
+	"proxvoice.default": "시스템 기본값",
+	"proxvoice.gain": "마이크 입력 강도: %s%%",
+	"proxvoice.threshold": "말 감지 기준: %s%% (작은 소리는 안 보냄)",
+	"proxvoice.players": "플레이어 음량",
+	"proxvoice.players.empty": "접속한 다른 플레이어가 없습니다"
+}
