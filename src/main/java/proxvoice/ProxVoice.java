@@ -98,6 +98,7 @@ public final class ProxVoice implements ModInitializer {
 
 	private static void relay(ServerPlayer speaker, byte[] opus) {
 		if (!allow(speaker.getUUID())) return;
+		Hooks.frame(speaker, opus);
 		for (ServerPlayer listener : speaker.level().getServer().getPlayerList().getPlayers()) {
 			if (listener == speaker || !ServerPlayNetworking.canSend(listener, Voice.TYPE)) continue;
 			boolean sameLevel = listener.level() == speaker.level();

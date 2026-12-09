@@ -163,7 +163,8 @@ final class Audio {
 			short[] pcm = PLAY_PCM;
 			int samples = speaker.decoder().decode(voice.opus(), 0, voice.opus().length, pcm, 0, Mix.FRAME, false);
 			if (Hooks.isMuffled()) speaker.filter().apply(pcm, samples, Hooks.muffleCutoff, Mix.RATE);
-				float volume = settings.volumes.getOrDefault(voice.speaker().toString(), 1f);
+			Hooks.pcm(voice.speaker(), pcm, samples);
+			float volume = settings.volumes.getOrDefault(voice.speaker().toString(), 1f);
 			SDL_SetAudioStreamGain(speaker.stream(), Math.clamp(voice.gain(), 0, 1) * Math.clamp(volume, 0, 2));
 			int queued = SDL_GetAudioStreamQueued(speaker.stream());
 			if (queued > MAX_PLAYBACK_BYTES) SDL_ClearAudioStream(speaker.stream());

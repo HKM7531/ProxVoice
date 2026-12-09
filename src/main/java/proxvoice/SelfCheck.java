@@ -56,6 +56,30 @@ public final class SelfCheck {
 			assert peakOut / peakIn > tone[1] && peakOut / peakIn < tone[2] : tone[0] + " Hz -> " + peakOut / peakIn;
 		}
 
+		// Fake consumer of the three public hooks. The explicit types make build fail if a signature changes.
+		Hooks.GainOverride gainHook = (net.minecraft.server.level.ServerPlayer s, net.minecraft.server.level.ServerPlayer l, float g) -> g;
+		Hooks.FrameListener frameHook = (net.minecraft.server.level.ServerPlayer s, byte[] opus) -> opus[0] = 99; // must only change its own copy
+		Hooks.PcmProcessor pcmHook = (java.util.UUID s, short[] pcm, int samples) -> pcm[0] = 7;
+		float gainResult = gainHook.apply(null, null, 0.5f);
+		assert gainResult == 0.5f;
+		byte[] sent = {1, 2};
+		short[] decoded = new short[Mix.FRAME];
+		Hooks.frame(null, sent); // nothing registered: no-op
+		Hooks.pcm(null, decoded, 1);
+		assert sent[0] == 1 && decoded[0] == 0;
+		Hooks.onFrame((net.minecraft.server.level.ServerPlayer s, byte[] opus) -> {
+			throw new IllegalStateException("a broken hook");
+		});
+		Hooks.onFrame(frameHook);
+		Hooks.processPcm((java.util.UUID s, short[] pcm, int samples) -> {
+			throw new IllegalStateException("a broken hook");
+		});
+		Hooks.processPcm(pcmHook);
+		Hooks.frame(null, sent);
+		assert sent[0] == 1 : "frame hook must not change the relayed bytes";
+		Hooks.pcm(null, decoded, 1);
+		assert decoded[0] == 7 : "pcm hook must run after a broken one";
+
 		var encoder = new OpusEncoder(Mix.RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP);
 		encoder.setBitrate(32000);
 		var decoder = new OpusDecoder(Mix.RATE, 1);
