@@ -32,3 +32,7 @@ JDK 25가 필요합니다. 결과물은 `build/libs`에 생깁니다.
 ```
 
 [Concentus](https://github.com/lostromb/concentus) (Opus 코덱)를 jar에 포함합니다.
+
+## 라이선스
+
+[MIT](LICENSE). v1.1.0까지 배포된 버전은 이전 조건(All Rights Reserved)이 그대로 적용됩니다. 포함된 Concentus는 자체 라이선스를 따릅니다.
