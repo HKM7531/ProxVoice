@@ -7,8 +7,8 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
@@ -50,7 +50,10 @@ public final class Hooks {
 		return gain > 0 ? Math.min(gain, 1) : 0;
 	}
 
-	/** Server: a speaker's frame arrived, before it is relayed. Observe only; each call gets its own copy of the bytes. */
+	/**
+	 * Server: a speaker's frame arrived, before it is relayed. Observe only; each call gets its own copy of the bytes.
+	 * Called on the server thread (the packet receiver runs there), so keep it short.
+	 */
 	@FunctionalInterface
 	public interface FrameListener {
 		void accept(ServerPlayer speaker, byte[] opus);
@@ -74,7 +77,11 @@ public final class Hooks {
 		}
 	}
 
-	/** Client: edits a decoded voice frame (mono, Mix.RATE) in place, before it is panned and played. */
+	/**
+	 * Client: edits a decoded voice frame (mono, Mix.RATE) in place, before it is panned and played.
+	 * Called on the client's render thread (the packet receiver runs there), so keep it short.
+	 * The pcm array is reused for every frame: do not keep a reference to it, copy what you need.
+	 */
 	@FunctionalInterface
 	public interface PcmProcessor {
 		void process(UUID speaker, short[] pcm, int samples);
