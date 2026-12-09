@@ -49,3 +49,23 @@ check.dependsOn selfCheck
 jar {
 	exclude '**/SelfCheck.class'
 }
+
+// Two-client check, run with dev.ps1 e2e: the "guest" client joins the host that runClientGameTest opens.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "proxvoice-test"
+		enableGameTests = false
+		eula = false
+	}
+}
+
+loom.runs {
+	guest {
+		client()
+		source sourceSets.gametest
+		property 'proxvoice.guest', 'true'
+		programArgs '--username', 'Guest', '--quickPlayMultiplayer', 'localhost:25599'
+		runDir 'build/run-guest'
+	}
+}
