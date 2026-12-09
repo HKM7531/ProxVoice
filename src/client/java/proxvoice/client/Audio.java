@@ -45,6 +45,9 @@ final class Audio {
 
 	private static final Map<UUID, Speaker> SPEAKERS = new HashMap<>();
 	private static final ByteBuffer BUFFER = MemoryUtil.memAlloc(FRAME_BYTES * 2);
+	// Reused every frame; the client thread is the only user.
+	private static final short[] MIC_PCM = new short[Mix.FRAME], PLAY_PCM = new short[Mix.FRAME], STEREO = new short[Mix.FRAME * 2];
+	private static final byte[] PACKET = new byte[Mix.MAX_PACKET];
 	private static final ByteBuffer SILENCE = MemoryUtil.memCalloc(PREBUFFER_BYTES);
 	private static boolean initialized, micFailed, outputFailed;
 	private static long mic;
@@ -102,7 +105,7 @@ final class Audio {
 		}
 		// Drop stale audio after a freeze instead of sending it late.
 		if (SDL_GetAudioStreamAvailable(mic) > MAX_QUEUED_BYTES) SDL_ClearAudioStream(mic);
-		short[] pcm = new short[Mix.FRAME];
+		short[] pcm = MIC_PCM;
 		while (SDL_GetAudioStreamAvailable(mic) >= FRAME_BYTES) {
 			BUFFER.clear().limit(FRAME_BYTES);
 			if (SDL_GetAudioStreamData(mic, BUFFER) != FRAME_BYTES) break;
@@ -120,7 +123,7 @@ final class Audio {
 				encoder = new OpusEncoder(Mix.RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP);
 				encoder.setBitrate(32000);
 			}
-			byte[] packet = new byte[Mix.MAX_PACKET];
+			byte[] packet = PACKET;
 			int length = encoder.encode(pcm, 0, Mix.FRAME, packet, 0, packet.length);
 			ClientPlayNetworking.send(new ProxVoice.Mic(Arrays.copyOf(packet, length)));
 		} catch (OpusException e) {
@@ -157,7 +160,7 @@ final class Audio {
 				speaker = new Speaker(stream, new OpusDecoder(Mix.RATE, 1), new Hooks.LowPass());
 				SPEAKERS.put(voice.speaker(), speaker);
 			}
-			short[] pcm = new short[Mix.FRAME];
+			short[] pcm = PLAY_PCM;
 			int samples = speaker.decoder().decode(voice.opus(), 0, voice.opus().length, pcm, 0, Mix.FRAME, false);
 			if (Hooks.isMuffled()) speaker.filter().apply(pcm, samples, Hooks.muffleCutoff, Mix.RATE);
 				float volume = settings.volumes.getOrDefault(voice.speaker().toString(), 1f);
@@ -165,11 +168,11 @@ final class Audio {
 			int queued = SDL_GetAudioStreamQueued(speaker.stream());
 			if (queued > MAX_PLAYBACK_BYTES) SDL_ClearAudioStream(speaker.stream());
 			if (queued == 0 || queued > MAX_PLAYBACK_BYTES) SDL_PutAudioStreamData(speaker.stream(), SILENCE);
-			short[] stereo = new short[samples * 2];
+			short[] stereo = STEREO;
 			Mix.stereo(pcm, samples, Math.clamp(voice.pan(), -1, 1), stereo);
 			BUFFER.clear();
-			BUFFER.asShortBuffer().put(stereo);
-			BUFFER.limit(stereo.length * 2);
+			BUFFER.asShortBuffer().put(stereo, 0, samples * 2);
+			BUFFER.limit(samples * 4);
 			SDL_PutAudioStreamData(speaker.stream(), BUFFER);
 		} catch (Exception | AssertionError e) {
 			// The bytes come from another player's client; a bad frame must not crash the game.
