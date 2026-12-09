@@ -45,12 +45,13 @@ public final class ProxVoice implements ModInitializer {
 		}
 	}
 
-	/** Server to client: another player's frame and how loud the server says it is. */
-	public record Voice(UUID speaker, float gain, byte[] opus) implements CustomPacketPayload {
-		public static final Type<Voice> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ID, "voice"));
+	/** Server to client: another player's frame, how loud it is and from which side. */
+	public record Voice(UUID speaker, float gain, float pan, byte[] opus) implements CustomPacketPayload {
+		public static final Type<Voice> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ID, "voice_stereo"));
 		static final StreamCodec<RegistryFriendlyByteBuf, Voice> CODEC = StreamCodec.composite(
 				UUIDUtil.STREAM_CODEC, Voice::speaker,
 				ByteBufCodecs.FLOAT, Voice::gain,
+				ByteBufCodecs.FLOAT, Voice::pan,
 				ByteBufCodecs.byteArray(Mix.MAX_PACKET), Voice::opus,
 				Voice::new);
 
@@ -101,7 +102,10 @@ public final class ProxVoice implements ModInitializer {
 			if (listener == speaker || !ServerPlayNetworking.canSend(listener, Voice.TYPE)) continue;
 			float gain = Mix.gain(mode, listener.level() == speaker.level(), listener.distanceTo(speaker), maxDistance);
 			if (gain <= 0) continue;
-			ServerPlayNetworking.send(listener, new Voice(speaker.getUUID(), gain, opus));
+			// Global voice has no position, so it stays centered.
+			float pan = mode == Mix.Mode.GLOBAL ? 0 : Mix.pan(speaker.getX() - listener.getX(),
+					speaker.getY() - listener.getY(), speaker.getZ() - listener.getZ(), listener.getYRot());
+			ServerPlayNetworking.send(listener, new Voice(speaker.getUUID(), gain, pan, opus));
 		}
 	}
 

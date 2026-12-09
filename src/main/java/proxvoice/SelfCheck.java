@@ -10,6 +10,16 @@ public final class SelfCheck {
 		assert Mix.gain(Mix.Mode.AREA, true, 47, 48) == 1 && Mix.gain(Mix.Mode.AREA, true, 48, 48) == 0 && Mix.gain(Mix.Mode.AREA, false, 0, 48) == 0;
 		assert Mix.gain(Mix.Mode.DISTANCE, true, 0, 48) == 1 && Mix.gain(Mix.Mode.DISTANCE, true, 24, 48) == 0.5f;
 		assert Mix.gain(Mix.Mode.DISTANCE, true, 99, 48) == 0 && Mix.gain(Mix.Mode.DISTANCE, false, 0, 48) == 0;
+		// Facing south (yaw 0): west is on the right. Facing west (yaw 90): north is on the right.
+		assert Mix.pan(-10, 0, 0, 0) == 1 && Mix.pan(10, 0, 0, 0) == -1 && Math.abs(Mix.pan(0, 0, 10, 0)) < 1e-6;
+		assert Math.abs(Mix.pan(0, 0, -10, 90) - 1) < 1e-6 && Mix.pan(0, 10, 0, 0) == 0 && Mix.pan(0, 0, 0, 0) == 0;
+		short[] both = new short[2];
+		Mix.stereo(new short[]{1000}, 1, 0, both);
+		assert both[0] == 1000 && both[1] == 1000;
+		Mix.stereo(new short[]{1000}, 1, 1, both);
+		assert both[0] == 200 && both[1] == 1000;
+		Mix.stereo(new short[]{1000}, 1, -1, both);
+		assert both[0] == 1000 && both[1] == 200;
 		assert Mix.meter(0) == 0 && Mix.meter(1) == 1 && Math.abs(Mix.meter(0.001f)) < 1e-4;
 		short[] loud = {20000, -20000, 100};
 		assert Mix.amplify(loud, 4) == 1 && loud[0] == Short.MAX_VALUE && loud[1] == Short.MIN_VALUE && loud[2] == 400;

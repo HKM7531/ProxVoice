@@ -30,10 +30,12 @@ import static org.lwjgl.sdl.SDLStdinc.SDL_free;
  * shortcut: the mic is drained once per client tick (50 ms), move to its own thread if latency or low-FPS stutter bothers.
  */
 final class Audio {
+	/** Mono 16-bit, as captured; playback is stereo and twice this. */
 	private static final int FRAME_BYTES = Mix.FRAME * 2;
 	/** Silence queued before a speaker starts, to absorb tick-sized bursts. */
-	private static final int PREBUFFER_BYTES = FRAME_BYTES * 5;
+	private static final int PREBUFFER_BYTES = FRAME_BYTES * 2 * 5;
 	private static final int MAX_QUEUED_BYTES = FRAME_BYTES * 25;
+	private static final int MAX_PLAYBACK_BYTES = MAX_QUEUED_BYTES * 2;
 	/** Frames still sent after the voice drops below the threshold, so word endings survive. */
 	private static final int HANGOVER = 15;
 
@@ -41,7 +43,7 @@ final class Audio {
 	}
 
 	private static final Map<UUID, Speaker> SPEAKERS = new HashMap<>();
-	private static final ByteBuffer BUFFER = MemoryUtil.memAlloc(FRAME_BYTES);
+	private static final ByteBuffer BUFFER = MemoryUtil.memAlloc(FRAME_BYTES * 2);
 	private static final ByteBuffer SILENCE = MemoryUtil.memCalloc(PREBUFFER_BYTES);
 	private static boolean initialized, micFailed, outputFailed;
 	private static long mic;
@@ -73,8 +75,8 @@ final class Audio {
 		return result;
 	}
 
-	private static SDL_AudioSpec spec(MemoryStack stack) {
-		return SDL_AudioSpec.calloc(stack).format(SDL_AUDIO_S16).channels(1).freq(Mix.RATE);
+	private static SDL_AudioSpec spec(MemoryStack stack, int channels) {
+		return SDL_AudioSpec.calloc(stack).format(SDL_AUDIO_S16).channels(channels).freq(Mix.RATE);
 	}
 
 	/** Reads the mic; {@code transmit} sends what passes the threshold to the server. */
@@ -87,7 +89,7 @@ final class Audio {
 		if (mic == 0) {
 			int device = devices(true).getOrDefault(settings.inputDevice, SDL_AUDIO_DEVICE_DEFAULT_RECORDING);
 			try (MemoryStack stack = MemoryStack.stackPush()) {
-				mic = SDL_OpenAudioDeviceStream(device, spec(stack), null, 0);
+				mic = SDL_OpenAudioDeviceStream(device, spec(stack, 1), null, 0);
 			}
 			if (mic == 0 || !SDL_ResumeAudioStreamDevice(mic)) {
 				ProxVoice.LOG.warn("Could not open microphone: {}", SDL_GetError());
@@ -101,7 +103,7 @@ final class Audio {
 		if (SDL_GetAudioStreamAvailable(mic) > MAX_QUEUED_BYTES) SDL_ClearAudioStream(mic);
 		short[] pcm = new short[Mix.FRAME];
 		while (SDL_GetAudioStreamAvailable(mic) >= FRAME_BYTES) {
-			BUFFER.clear();
+			BUFFER.clear().limit(FRAME_BYTES);
 			if (SDL_GetAudioStreamData(mic, BUFFER) != FRAME_BYTES) break;
 			BUFFER.asShortBuffer().get(pcm);
 			level = Mix.amplify(pcm, settings.micGain);
@@ -131,7 +133,7 @@ final class Audio {
 		if (output == 0) {
 			int device = devices(false).getOrDefault(settings.outputDevice, SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
 			try (MemoryStack stack = MemoryStack.stackPush()) {
-				output = SDL_OpenAudioDevice(device, spec(stack));
+				output = SDL_OpenAudioDevice(device, spec(stack, 2));
 			}
 			if (output == 0) {
 				ProxVoice.LOG.warn("Could not open speakers: {}", SDL_GetError());
@@ -144,7 +146,7 @@ final class Audio {
 			if (speaker == null) {
 				long stream;
 				try (MemoryStack stack = MemoryStack.stackPush()) {
-					stream = SDL_CreateAudioStream(spec(stack), spec(stack));
+					stream = SDL_CreateAudioStream(spec(stack, 2), spec(stack, 2));
 				}
 				if (stream == 0 || !SDL_BindAudioStream(output, stream)) {
 					ProxVoice.LOG.warn("Could not create voice stream: {}", SDL_GetError());
@@ -159,11 +161,13 @@ final class Audio {
 			float volume = settings.volumes.getOrDefault(voice.speaker().toString(), 1f);
 			SDL_SetAudioStreamGain(speaker.stream(), Math.clamp(voice.gain(), 0, 1) * Math.clamp(volume, 0, 2));
 			int queued = SDL_GetAudioStreamQueued(speaker.stream());
-			if (queued > MAX_QUEUED_BYTES) SDL_ClearAudioStream(speaker.stream());
-			if (queued == 0 || queued > MAX_QUEUED_BYTES) SDL_PutAudioStreamData(speaker.stream(), SILENCE);
+			if (queued > MAX_PLAYBACK_BYTES) SDL_ClearAudioStream(speaker.stream());
+			if (queued == 0 || queued > MAX_PLAYBACK_BYTES) SDL_PutAudioStreamData(speaker.stream(), SILENCE);
+			short[] stereo = new short[samples * 2];
+			Mix.stereo(pcm, samples, Math.clamp(voice.pan(), -1, 1), stereo);
 			BUFFER.clear();
-			BUFFER.asShortBuffer().put(pcm, 0, samples);
-			BUFFER.limit(samples * 2);
+			BUFFER.asShortBuffer().put(stereo);
+			BUFFER.limit(stereo.length * 2);
 			SDL_PutAudioStreamData(speaker.stream(), BUFFER);
 		} catch (Exception | AssertionError e) {
 			// The bytes come from another player's client; a bad frame must not crash the game.
