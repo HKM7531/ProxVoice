@@ -53,6 +53,7 @@ build.dependsOn 'compileGametestJava'
 
 jar {
 	exclude '**/SelfCheck.class'
+	from('LICENSE')
 }
 
 // Two-client check, run with dev.ps1 e2e: the "guest" client joins the host that runClientGameTest opens.
