@@ -4,7 +4,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.Entity;
 import org.lwjgl.sdl.SDLAudio;
 import proxvoice.Hooks;
 import proxvoice.ProxVoice;
@@ -62,8 +65,11 @@ public final class Probe implements FabricClientGameTest {
 			context.runOnClient(client -> client.getConnection().getOnlinePlayers().forEach(
 					p -> Settings.INSTANCE.volumes.put(p.getProfile().id().toString(), 0.3f)));
 			check(context, server, "player volume 30%", "tp Guest -10 -60 0", 0.3f, ANY);
+			nameTag(context, "speaking guest has a note after the name", true);
 			context.runOnClient(client -> ProxVoiceClient.toggleHeadset());
 			check(context, server, "headset off", "tp Guest -10 -60 0", NONE, ANY);
+			nameTag(context, "unheard guest has no note", false);
+			hotbarIcon(context);
 			context.runOnClient(client -> ProxVoiceClient.toggleHeadset());
 			check(context, server, "headset on again", "tp Guest -10 -60 0", 0.3f, ANY);
 
@@ -91,6 +97,51 @@ public final class Probe implements FabricClientGameTest {
 		if (Math.abs(heard[0] - gain) > 0.02f) throw new AssertionError(what + ": gain");
 		if (!Float.isNaN(side) && Math.abs(pan - side) > 0.02f) throw new AssertionError(what + ": side");
 		if (gain != NONE && heard[1] < 3840) throw new AssertionError(what + ": nothing queued to play");
+	}
+
+	/** The name tag as the renderer builds it (through the mixin) for the Guest, which must or must not carry the note. */
+	private static void nameTag(ClientGameTestContext context, String what, boolean note) {
+		String tag = context.computeOnClient(client -> {
+			var guest = client.level.players().stream().filter(p -> p != client.player).findFirst().orElseThrow();
+			try {
+				var method = EntityRenderer.class.getDeclaredMethod("getNameTag", Entity.class);
+				method.setAccessible(true);
+				return ((Component) method.invoke(client.getEntityRenderDispatcher().getRenderer(guest), guest)).getString();
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		ProxVoice.LOG.info("PROBE {}: name tag '{}'", what, tag);
+		if (tag.contains("♪") != note) throw new AssertionError(what);
+	}
+
+	/**
+	 * Which icon the hotbar would draw. The pixels themselves are not checked (the game test cannot read the frame),
+	 * so the drawing is on the PR's list of things to look at in the game.
+	 */
+	private static void hotbarIcon(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			Settings s = Settings.INSTANCE;
+			s.muted = false;
+			s.deafened = false;
+			Speaking.clear();
+			expect(Speaking.icon(s), Speaking.Icon.NONE, "mic on, silent");
+			Speaking.sent();
+			expect(Speaking.icon(s), Speaking.Icon.MIC, "mic on, sending");
+			s.muted = true;
+			expect(Speaking.icon(s), Speaking.Icon.MUTED, "muted");
+			s.muted = false;
+			s.deafened = true;
+			expect(Speaking.icon(s), Speaking.Icon.MUTED, "headset off");
+			s.muted = true;
+			s.deafened = true; // as the caller left it, so the next toggle turns the headset on
+			Speaking.clear();
+		});
+	}
+
+	private static void expect(Speaking.Icon got, Speaking.Icon want, String what) {
+		ProxVoice.LOG.info("PROBE hotbar icon, {}: expected {} got {}", what, want, got);
+		if (got != want) throw new AssertionError("hotbar icon: " + what);
 	}
 
 	/** Volume and queued bytes of the one speaker, or NONE if nobody is playing. Reads Audio's private state. */

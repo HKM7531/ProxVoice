@@ -126,6 +126,7 @@ final class Audio {
 			byte[] packet = PACKET;
 			int length = encoder.encode(pcm, 0, Mix.FRAME, packet, 0, packet.length);
 			ClientPlayNetworking.send(new ProxVoice.Mic(Arrays.copyOf(packet, length)));
+			Speaking.sent();
 		} catch (OpusException e) {
 			ProxVoice.LOG.warn("Opus encode failed", e);
 		}
@@ -164,6 +165,7 @@ final class Audio {
 			int samples = speaker.decoder().decode(voice.opus(), 0, voice.opus().length, pcm, 0, Mix.FRAME, false);
 			if (Hooks.isMuffled()) speaker.filter().apply(pcm, samples, Hooks.muffleCutoff, Mix.RATE);
 			Hooks.pcm(voice.speaker(), pcm, samples);
+			Speaking.heard(voice.speaker());
 			float volume = settings.volumes.getOrDefault(voice.speaker().toString(), 1f);
 			SDL_SetAudioStreamGain(speaker.stream(), Math.clamp(voice.gain(), 0, 1) * Math.clamp(volume, 0, 2));
 			int queued = SDL_GetAudioStreamQueued(speaker.stream());

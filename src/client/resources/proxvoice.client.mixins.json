@@ -1,0 +1,7 @@
+{
+	"required": true,
+	"package": "proxvoice.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": ["NameTagMixin"],
+	"injectors": {"defaultRequire": 0}
+}

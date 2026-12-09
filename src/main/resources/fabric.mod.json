@@ -6,6 +6,7 @@
 	"description": "Proximity voice chat over the game connection.",
 	"license": "MIT",
 	"environment": "*",
+	"mixins": [{"config": "proxvoice.client.mixins.json", "environment": "client"}],
 	"entrypoints": {
 		"main": ["proxvoice.ProxVoice"],
 		"client": ["proxvoice.client.ProxVoiceClient"]
@@ -15,6 +16,7 @@
 		"minecraft": "~26.3",
 		"java": ">=25",
 		"fabric-networking-api-v1": "*",
+		"fabric-rendering-v1": "*",
 		"fabric-command-api-v2": "*",
 		"fabric-lifecycle-events-v1": "*",
 		"fabric-key-mapping-api-v1": "*"
