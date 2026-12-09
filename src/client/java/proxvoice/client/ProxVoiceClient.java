@@ -22,10 +22,12 @@ public final class ProxVoiceClient implements ClientModInitializer {
 		KeyMapping micKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proxvoice.mute", InputConstants.KEY_M, category));
 		KeyMapping headsetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proxvoice.deafen", InputConstants.KEY_N, category));
 
+		Speaking.register();
 		ClientPlayNetworking.registerGlobalReceiver(ProxVoice.Voice.TYPE, (payload, context) -> Audio.play(payload));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
 			told = false;
 			Audio.reset();
+			Speaking.clear();
 		}));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -40,7 +42,7 @@ public final class ProxVoiceClient implements ClientModInitializer {
 			}
 
 			Settings settings = Settings.INSTANCE;
-			boolean voiceServer = client.getConnection() != null && ClientPlayNetworking.canSend(ProxVoice.Mic.TYPE);
+			boolean voiceServer = voiceServer();
 			// Tell a muted player once per server, otherwise nobody hears them and they don't know why.
 			if (voiceServer && !told && client.player != null) {
 				told = true;
@@ -79,5 +81,9 @@ public final class ProxVoiceClient implements ClientModInitializer {
 
 	static Component headsetLabel() {
 		return Component.translatable(Settings.INSTANCE.deafened ? "proxvoice.headset.off" : "proxvoice.headset.on");
+	}
+
+	static boolean voiceServer() {
+		return Minecraft.getInstance().getConnection() != null && ClientPlayNetworking.canSend(ProxVoice.Mic.TYPE);
 	}
 }
