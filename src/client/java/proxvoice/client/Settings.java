@@ -20,7 +20,8 @@ final class Settings {
 	float micGain = 1;
 	/** Gauge position (0..1) below which nothing is sent. */
 	float threshold = 0.35f;
-	boolean muted, deafened;
+	/** Muted until the player turns it on, so nobody is heard without opting in. */
+	boolean muted = true, deafened;
 	/** Player UUID to volume 0..2. */
 	Map<String, Float> volumes = new HashMap<>();
 

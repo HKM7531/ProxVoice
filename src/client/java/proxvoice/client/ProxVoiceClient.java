@@ -13,6 +13,8 @@ import net.minecraft.resources.Identifier;
 import proxvoice.ProxVoice;
 
 public final class ProxVoiceClient implements ClientModInitializer {
+	private static boolean told;
+
 	@Override
 	public void onInitializeClient() {
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ProxVoice.ID, "main"));
@@ -21,7 +23,10 @@ public final class ProxVoiceClient implements ClientModInitializer {
 		KeyMapping headsetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.proxvoice.deafen", InputConstants.KEY_N, category));
 
 		ClientPlayNetworking.registerGlobalReceiver(ProxVoice.Voice.TYPE, (payload, context) -> Audio.play(payload));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(Audio::reset));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+			told = false;
+			Audio.reset();
+		}));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (settingsKey.consumeClick()) client.gui.setScreen(new VoiceScreen(client.gui.screen()));
@@ -35,8 +40,13 @@ public final class ProxVoiceClient implements ClientModInitializer {
 			}
 
 			Settings settings = Settings.INSTANCE;
-			boolean transmit = !settings.muted && !settings.deafened
-					&& client.getConnection() != null && ClientPlayNetworking.canSend(ProxVoice.Mic.TYPE);
+			boolean voiceServer = client.getConnection() != null && ClientPlayNetworking.canSend(ProxVoice.Mic.TYPE);
+			// Tell a muted player once per server, otherwise nobody hears them and they don't know why.
+			if (voiceServer && !told && client.player != null) {
+				told = true;
+				if (settings.muted) announce(client, micLabel());
+			}
+			boolean transmit = voiceServer && !settings.muted && !settings.deafened;
 			// The mic stays closed unless we are sending or the gauge is on screen.
 			Audio.capture(transmit || client.gui.screen() instanceof VoiceScreen, transmit);
 		});

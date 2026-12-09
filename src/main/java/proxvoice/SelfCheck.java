@@ -24,6 +24,30 @@ public final class SelfCheck {
 		short[] loud = {20000, -20000, 100};
 		assert Mix.amplify(loud, 4) == 1 && loud[0] == Short.MAX_VALUE && loud[1] == Short.MIN_VALUE && loud[2] == 400;
 
+		// gain hooks: none = unchanged, chained in order, can raise 0, clamped to 0..1
+		assert Hooks.gain(null, null, 0.4f) == 0.4f;
+		Hooks.onGain((s, l, g) -> g == 0 ? 0.5f : g);
+		Hooks.onGain((s, l, g) -> g * 0.5f);
+		assert Hooks.gain(null, null, 0) == 0.25f && Hooks.gain(null, null, 1) == 0.5f;
+		Hooks.onGain((s, l, g) -> 7);
+		assert Hooks.gain(null, null, 0.1f) == 1;
+		Hooks.onGain((s, l, g) -> Float.NaN);
+		assert Hooks.gain(null, null, 1) == 0;
+		// low-pass: a 100 Hz tone passes, a 10 kHz tone is mostly removed, state carries across frames
+		for (float[] tone : new float[][]{{100, 0.8f, 2}, {10000, 0.01f, 0.3f}}) {
+			var lowPass = new Hooks.LowPass();
+			short[] wave = new short[Mix.FRAME * 5];
+			double peakIn = 0, peakOut = 0;
+			for (int i = 0; i < wave.length; i++) wave[i] = (short) (10000 * Math.sin(2 * Math.PI * tone[0] * i / Mix.RATE));
+			for (int f = 0; f < 5; f++) {
+				short[] frame = java.util.Arrays.copyOfRange(wave, f * Mix.FRAME, (f + 1) * Mix.FRAME);
+				lowPass.apply(frame, Mix.FRAME, 800, Mix.RATE);
+				if (f >= 1) for (short v : frame) peakOut = Math.max(peakOut, Math.abs(v));
+			}
+			peakIn = 10000;
+			assert peakOut / peakIn > tone[1] && peakOut / peakIn < tone[2] : tone[0] + " Hz -> " + peakOut / peakIn;
+		}
+
 		var encoder = new OpusEncoder(Mix.RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP);
 		encoder.setBitrate(32000);
 		var decoder = new OpusDecoder(Mix.RATE, 1);

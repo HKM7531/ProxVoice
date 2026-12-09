@@ -100,7 +100,7 @@ public final class ProxVoice implements ModInitializer {
 		if (!allow(speaker.getUUID())) return;
 		for (ServerPlayer listener : speaker.level().getServer().getPlayerList().getPlayers()) {
 			if (listener == speaker || !ServerPlayNetworking.canSend(listener, Voice.TYPE)) continue;
-			float gain = Mix.gain(mode, listener.level() == speaker.level(), listener.distanceTo(speaker), maxDistance);
+			float gain = Hooks.gain(speaker, listener, Mix.gain(mode, listener.level() == speaker.level(), listener.distanceTo(speaker), maxDistance));
 			if (gain <= 0) continue;
 			// Global voice has no position, so it stays centered.
 			float pan = mode == Mix.Mode.GLOBAL ? 0 : Mix.pan(speaker.getX() - listener.getX(),
@@ -136,10 +136,20 @@ public final class ProxVoice implements ModInitializer {
 		Properties properties = new Properties();
 		try (var reader = Files.newBufferedReader(CONFIG)) {
 			properties.load(reader);
+		} catch (IOException e) {
+			LOG.warn("Could not read {}, using defaults", CONFIG, e);
+			return;
+		}
+		// Each value is read on its own, so one typo does not discard the other.
+		try {
 			maxDistance = Math.clamp(Integer.parseInt(properties.getProperty("maxdistance", "48").trim()), 1, 10000);
+		} catch (NumberFormatException e) {
+			LOG.warn("Bad maxdistance in {}, using {}", CONFIG, maxDistance);
+		}
+		try {
 			mode = Mix.Mode.valueOf(properties.getProperty("mode", "distance").trim().toUpperCase(Locale.ROOT));
-		} catch (IOException | IllegalArgumentException e) {
-			LOG.warn("Could not read {}, using defaults for unreadable values", CONFIG, e);
+		} catch (IllegalArgumentException e) {
+			LOG.warn("Bad mode in {}, using {}", CONFIG, name(mode));
 		}
 	}
 

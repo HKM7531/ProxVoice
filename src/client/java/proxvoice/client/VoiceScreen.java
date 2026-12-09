@@ -21,7 +21,7 @@ final class VoiceScreen extends Screen {
 	VoiceScreen(@Nullable Screen parent) {
 		super(Component.translatable("proxvoice.title"));
 		this.parent = parent;
-		Audio.reset(); // retry devices that failed to open earlier
+		Audio.retry();
 	}
 
 	@Override

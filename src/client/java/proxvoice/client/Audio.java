@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import org.lwjgl.sdl.SDL_AudioSpec;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
+import proxvoice.Hooks;
 import proxvoice.Mix;
 import proxvoice.ProxVoice;
 
@@ -39,7 +40,7 @@ final class Audio {
 	/** Frames still sent after the voice drops below the threshold, so word endings survive. */
 	private static final int HANGOVER = 15;
 
-	private record Speaker(long stream, OpusDecoder decoder) {
+	private record Speaker(long stream, OpusDecoder decoder, Hooks.LowPass filter) {
 	}
 
 	private static final Map<UUID, Speaker> SPEAKERS = new HashMap<>();
@@ -153,12 +154,13 @@ final class Audio {
 					if (stream != 0) SDL_DestroyAudioStream(stream);
 					return;
 				}
-				speaker = new Speaker(stream, new OpusDecoder(Mix.RATE, 1));
+				speaker = new Speaker(stream, new OpusDecoder(Mix.RATE, 1), new Hooks.LowPass());
 				SPEAKERS.put(voice.speaker(), speaker);
 			}
 			short[] pcm = new short[Mix.FRAME];
 			int samples = speaker.decoder().decode(voice.opus(), 0, voice.opus().length, pcm, 0, Mix.FRAME, false);
-			float volume = settings.volumes.getOrDefault(voice.speaker().toString(), 1f);
+			if (Hooks.isMuffled()) speaker.filter().apply(pcm, samples, Hooks.muffleCutoff, Mix.RATE);
+				float volume = settings.volumes.getOrDefault(voice.speaker().toString(), 1f);
 			SDL_SetAudioStreamGain(speaker.stream(), Math.clamp(voice.gain(), 0, 1) * Math.clamp(volume, 0, 2));
 			int queued = SDL_GetAudioStreamQueued(speaker.stream());
 			if (queued > MAX_PLAYBACK_BYTES) SDL_ClearAudioStream(speaker.stream());
@@ -193,6 +195,11 @@ final class Audio {
 	static void reset() {
 		closeMic();
 		closeOutput();
+		retry();
+	}
+
+	/** Try again devices that failed to open, without cutting what is playing. */
+	static void retry() {
 		micFailed = outputFailed = false;
 	}
 }
