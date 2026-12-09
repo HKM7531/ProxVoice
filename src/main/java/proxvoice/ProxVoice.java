@@ -100,10 +100,11 @@ public final class ProxVoice implements ModInitializer {
 		if (!allow(speaker.getUUID())) return;
 		for (ServerPlayer listener : speaker.level().getServer().getPlayerList().getPlayers()) {
 			if (listener == speaker || !ServerPlayNetworking.canSend(listener, Voice.TYPE)) continue;
-			float gain = Hooks.gain(speaker, listener, Mix.gain(mode, listener.level() == speaker.level(), listener.distanceTo(speaker), maxDistance));
+			boolean sameLevel = listener.level() == speaker.level();
+			float gain = Hooks.gain(speaker, listener, Mix.gain(mode, sameLevel, listener.distanceTo(speaker), maxDistance));
 			if (gain <= 0) continue;
-			// Global voice has no position, so it stays centered.
-			float pan = mode == Mix.Mode.GLOBAL ? 0 : Mix.pan(speaker.getX() - listener.getX(),
+			// Global voice, or a voice a hook carries to another dimension, has no direction: it stays centered.
+			float pan = mode == Mix.Mode.GLOBAL || !sameLevel ? 0 : Mix.pan(speaker.getX() - listener.getX(),
 					speaker.getY() - listener.getY(), speaker.getZ() - listener.getZ(), listener.getYRot());
 			ServerPlayNetworking.send(listener, new Voice(speaker.getUUID(), gain, pan, opus));
 		}

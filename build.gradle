@@ -45,6 +45,8 @@ tasks.register('selfCheck', JavaExec) {
 	jvmArgs '-ea'
 }
 check.dependsOn selfCheck
+// The two-client check cannot run on CI, but it must at least compile there.
+build.dependsOn 'compileGametestJava'
 
 jar {
 	exclude '**/SelfCheck.class'

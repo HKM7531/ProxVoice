@@ -1,0 +1,10 @@
+[16:23:55] [main/WARN]: The muffle hook threw; treating it as off (logged once)
+java.lang.IllegalStateException: a broken hook
+	at proxvoice.SelfCheck.lambda$main$1(SelfCheck.java:32)
+	at proxvoice.Hooks.isMuffled(Hooks.java:67)
+	at proxvoice.SelfCheck.main(SelfCheck.java:34)
+[16:23:55] [main/WARN]: A gain hook threw; its result is skipped (logged once per hook)
+java.lang.IllegalStateException: a broken hook
+	at proxvoice.SelfCheck.lambda$main$0(SelfCheck.java:29)
+	at proxvoice.Hooks.gain(Hooks.java:44)
+	at proxvoice.SelfCheck.main(SelfCheck.java:36)

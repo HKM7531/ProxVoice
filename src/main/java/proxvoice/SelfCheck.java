@@ -25,6 +25,14 @@ public final class SelfCheck {
 		assert Mix.amplify(loud, 4) == 1 && loud[0] == Short.MAX_VALUE && loud[1] == Short.MIN_VALUE && loud[2] == 400;
 
 		// gain hooks: none = unchanged, chained in order, can raise 0, clamped to 0..1
+		Hooks.onGain((s, l, g) -> {
+			throw new IllegalStateException("a broken hook"); // must not stop the others
+		});
+		Hooks.muffledWhen(() -> {
+			throw new IllegalStateException("a broken hook");
+		});
+		assert !Hooks.isMuffled();
+		Hooks.muffledWhen(() -> false);
 		assert Hooks.gain(null, null, 0.4f) == 0.4f;
 		Hooks.onGain((s, l, g) -> g == 0 ? 0.5f : g);
 		Hooks.onGain((s, l, g) -> g * 0.5f);
